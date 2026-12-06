@@ -14,6 +14,12 @@ export function registerJobRoutes(
   app: { get: Function; post: Function; patch: Function },
   protectedRoute: ProtectedRoute
 ): void {
+  app.get('/api/technicians', protectedRoute((req: FastifyRequest, reply: FastifyReply) => {
+    const u = req.user;
+    const blocked = requireRole(u, reply, 'dispatcher');
+    if (blocked) return blocked;
+    return prep("SELECT id, name, phone FROM users WHERE business_id = ? AND role = 'technician' AND is_active = 1 ORDER BY name").all(u.businessId);
+  }));
   app.get('/api/work-orders', protectedRoute(listWorkOrders));
   app.post('/api/work-orders', protectedRoute(createWorkOrder));
   app.get('/api/work-orders/:id', protectedRoute(getWorkOrder));

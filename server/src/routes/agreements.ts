@@ -10,6 +10,20 @@ export function registerAgreementRoutes(
   app.get('/api/agreements', protectedRoute(listAgreements));
   app.post('/api/agreements', protectedRoute(createAgreement));
   app.get('/api/renewals', protectedRoute(listRenewals));
+  app.get('/api/checklists', protectedRoute(listChecklists));
+}
+
+/** Checklist templates with their latest version — used when creating jobs. */
+function listChecklists(req: FastifyRequest, reply: FastifyReply): unknown {
+  const u = req.user;
+  return prep(
+    `SELECT t.id AS template_id, t.name, v.id, v.version, v.items_json
+     FROM checklist_templates t
+     JOIN checklist_versions v ON v.template_id = t.id
+     WHERE t.business_id = ?
+       AND v.version = (SELECT MAX(v2.version) FROM checklist_versions v2 WHERE v2.template_id = t.id)
+     ORDER BY t.name`
+  ).all(u.businessId);
 }
 
 function listAgreements(req: FastifyRequest, reply: FastifyReply): unknown {

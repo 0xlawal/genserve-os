@@ -1,0 +1,10 @@
+{
+  "name": "GenServe OS",
+  "short_name": "GenServe",
+  "description": "Work management for generator service companies",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f6f2",
+  "theme_color": "#0e5c3f",
+  "icons": []
+}
