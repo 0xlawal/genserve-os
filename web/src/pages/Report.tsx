@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { api, waShareUrl } from '../api';
+import { api, apiUrl, waShareUrl } from '../api';
 import { ErrorNote, Spinner, formatDate } from '../ui';
 
 interface ChecklistItem { key: string; label: string; kind: string }
@@ -154,7 +154,7 @@ export default function ReportPage() {
             <h2 className="label">Photos</h2>
             <div className="grid grid-cols-3 gap-2">
               {data.attachmentIds.map((aid) => (
-                <img key={aid} src={`/api/attachments/${aid}`} alt="Service photo" className="aspect-square w-full rounded-md object-cover" loading="lazy" />
+                <img key={aid} src={apiUrl(`/api/attachments/${aid}`)} alt="Service photo" className="aspect-square w-full rounded-md object-cover" loading="lazy" />
               ))}
             </div>
           </section>

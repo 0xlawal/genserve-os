@@ -3,7 +3,11 @@ import { db, uuid, nowIso, prep } from '../db/index.js';
 import { verifyPassword, createSession, revokeSession, audit } from '../auth.js';
 
 export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
-  app.post('/api/auth/login', async (req, reply) => {
+  // 10 attempts per 15 minutes per IP — enough for a mistyped password, far
+  // too few to brute-force a public deployment.
+  app.post('/api/auth/login', {
+    config: { rateLimit: { max: 10, timeWindow: '15 minutes' } },
+  }, async (req, reply) => {
     const body = req.body as { email?: string; password?: string; device?: string };
     if (!body.email || !body.password) {
       return reply.code(400).send({ error: 'Email and password are required.' });

@@ -6,7 +6,11 @@ import { requireRole, type ProtectedRoute } from '../guards.js';
 // RFC 4180 quoting; tenant-scoped like every other route.
 
 function csvEscape(v: unknown): string {
-  const s = v === null || v === undefined ? '' : String(v);
+  let s = v === null || v === undefined ? '' : String(v);
+  // Formula injection: a cell starting with = + - @ (or a control char) is
+  // executed by Excel/Sheets on open. Prefix with an apostrophe so exported
+  // customer names can never become live formulas.
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

@@ -60,10 +60,18 @@ function listWorkOrders(req: FastifyRequest, reply: FastifyReply): unknown {
   return rows;
 }
 
+/**
+ * Next job reference. Counting rows breaks as soon as a job is deleted or two
+ * requests race (both read the same count, the UNIQUE(business_id, ref) then
+ * rejects the second with a 500). Take the highest existing number instead and
+ * retry on collision.
+ */
 function nextRef(businessId: string): string {
-  const row = prep("SELECT COUNT(*) AS n FROM work_orders WHERE business_id = ? AND ref LIKE 'WO-%'")
-    .get(businessId) as { n: number };
-  return `WO-${String(row.n + 1).padStart(4, '0')}`;
+  const row = prep(
+    `SELECT MAX(CAST(SUBSTR(ref, 4) AS INTEGER)) AS n FROM work_orders
+     WHERE business_id = ? AND ref LIKE 'WO-%'`
+  ).get(businessId) as { n: number | null };
+  return `WO-${String((row.n ?? 0) + 1).padStart(4, '0')}`;
 }
 
 function createWorkOrder(req: FastifyRequest, reply: FastifyReply): unknown {
@@ -93,35 +101,47 @@ function createWorkOrder(req: FastifyRequest, reply: FastifyReply): unknown {
   }
 
   const id = uuid();
-  const ref = nextRef(u.businessId);
   const ts = nowIso();
   const status = b.technicianId && b.scheduledDate ? 'scheduled' : 'new';
-  tx(() => {
-    prep(
-      `INSERT INTO work_orders (id, business_id, ref, kind, status, priority, customer_id, site_id,
-        agreement_id, checklist_version_id, technician_id, scheduled_date, scheduled_time,
-        access_instructions, agreed_scope, due_date, created_by, created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
-    ).run(
-      id, u.businessId, ref, b.kind, status, b.priority === 'urgent' ? 'urgent' : 'normal',
-      b.customerId, b.siteId, b.agreementId ?? null, b.checklistVersionId ?? null,
-      b.technicianId ?? null, b.scheduledDate ?? null, b.scheduledTime ?? null,
-      b.accessInstructions ?? null, b.agreedScope ?? null, b.dueDate ?? null, u.id, ts, ts
-    );
-    for (const assetId of b.assetIds ?? []) {
-      prep('INSERT INTO work_order_assets (work_order_id, asset_id) VALUES (?,?)').run(id, assetId);
+
+  // Two dispatchers creating a job at the same moment can compute the same
+  // reference. Retry with a fresh one instead of surfacing a 500.
+  let ref = '';
+  for (let attempt = 0; attempt < 5; attempt++) {
+    ref = nextRef(u.businessId);
+    try {
+      tx(() => {
+        prep(
+          `INSERT INTO work_orders (id, business_id, ref, kind, status, priority, customer_id, site_id,
+            agreement_id, checklist_version_id, technician_id, scheduled_date, scheduled_time,
+            access_instructions, agreed_scope, due_date, created_by, created_at, updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+        ).run(
+          id, u.businessId, ref, b.kind, status, b.priority === 'urgent' ? 'urgent' : 'normal',
+          b.customerId, b.siteId, b.agreementId ?? null, b.checklistVersionId ?? null,
+          b.technicianId ?? null, b.scheduledDate ?? null, b.scheduledTime ?? null,
+          b.accessInstructions ?? null, b.agreedScope ?? null, b.dueDate ?? null, u.id, ts, ts
+        );
+        for (const assetId of b.assetIds ?? []) {
+          prep('INSERT INTO work_order_assets (work_order_id, asset_id) VALUES (?,?)').run(id, assetId);
+        }
+        prep(
+          `INSERT INTO work_order_events (id, business_id, work_order_id, actor_id, event_type, detail_json, created_at)
+           VALUES (?,?,?,?,?,?,?)`
+        ).run(uuid(), u.businessId, id, u.id, 'created', JSON.stringify({ kind: b.kind, ref }), ts);
+        if (b.technicianId) {
+          prep(
+            `INSERT INTO work_order_events (id, business_id, work_order_id, actor_id, event_type, detail_json, created_at)
+             VALUES (?,?,?,?,?,?,?)`
+          ).run(uuid(), u.businessId, id, u.id, 'assigned', JSON.stringify({ technicianId: b.technicianId }), ts);
+        }
+      });
+      break;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (!msg.includes('UNIQUE') || attempt === 4) throw err;
     }
-    prep(
-      `INSERT INTO work_order_events (id, business_id, work_order_id, actor_id, event_type, detail_json, created_at)
-       VALUES (?,?,?,?,?,?,?)`
-    ).run(uuid(), u.businessId, id, u.id, 'created', JSON.stringify({ kind: b.kind, ref }), ts);
-    if (b.technicianId) {
-      prep(
-        `INSERT INTO work_order_events (id, business_id, work_order_id, actor_id, event_type, detail_json, created_at)
-         VALUES (?,?,?,?,?,?,?)`
-      ).run(uuid(), u.businessId, id, u.id, 'assigned', JSON.stringify({ technicianId: b.technicianId }), ts);
-    }
-  });
+  }
   audit(u.businessId, u.id, 'work_order_created', 'work_order', id, { ref, kind: b.kind });
   return reply.code(201).send({ id, ref });
 }

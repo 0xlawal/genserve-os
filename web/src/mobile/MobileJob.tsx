@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api, getToken } from '../api';
+import { api, apiUrl, getToken } from '../api';
 import { ErrorNote, Spinner, StatusChip, formatDate } from '../ui';
 import OfflineBanner, { useOnline } from './OfflineBanner';
 import SignaturePad from './SignaturePad';
@@ -263,7 +263,7 @@ export default function MobileJob() {
                   try {
                     const fd = new FormData();
                     fd.append('file', f);
-                    const res = await fetch(`/api/work-orders/${job.id}/attachments`, {
+                    const res = await fetch(apiUrl(`/api/work-orders/${job.id}/attachments`), {
                       method: 'POST',
                       headers: { authorization: `Bearer ${getToken() ?? ''}` },
                       body: fd,

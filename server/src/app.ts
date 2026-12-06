@@ -1,6 +1,11 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import cors from '@fastify/cors';
 import multipart from '@fastify/multipart';
+import rateLimit from '@fastify/rate-limit';
+import fastifyStatic from '@fastify/static';
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { resolveSession, type SessionUser } from './auth.js';
 import type { ProtectedRoute } from './guards.js';
 import { registerAuthRoutes } from './routes/auth.js';
@@ -24,8 +29,24 @@ declare module 'fastify' {
 }
 
 export async function buildApp(): Promise<FastifyInstance> {
-  const app = Fastify({ logger: false });
-  await app.register(cors, { origin: true, credentials: true });
+  const app = Fastify({ logger: false, trustProxy: true });
+
+  // CORS: in production only the configured web origin may call the API.
+  // GENSERVE_WEB_ORIGIN accepts a comma-separated list. Unset = same-origin
+  // only (the default when the API also serves the built web app).
+  const allowedOrigins = (process.env.GENSERVE_WEB_ORIGIN ?? '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+  await app.register(cors, {
+    origin: allowedOrigins.length > 0 ? allowedOrigins : false,
+    credentials: true,
+  });
+
+  // Login is the one unauthenticated write endpoint — cap it so a public
+  // deployment cannot be brute-forced. Other routes are per-session.
+  await app.register(rateLimit, { global: false, max: 100, timeWindow: '1 minute' });
+
   await app.register(multipart, { limits: { fileSize: 12 * 1024 * 1024, files: 4 } });
 
   app.get('/api/health', async () => ({ ok: true, service: 'genserve-os' }));
@@ -65,6 +86,23 @@ export async function buildApp(): Promise<FastifyInstance> {
 await app.register(async (instance) => registerMoneyRoutes(instance, protectedRoute));
 await app.register(async (instance) => registerAuditRoutes(instance, protectedRoute));
 await app.register(async (instance) => registerExportRoutes(instance, protectedRoute));
+
+  // Single-origin deployment: serve the built web app from the same process so
+  // the browser's relative /api calls resolve without a proxy or CORS setup.
+  // Set GENSERVE_WEB_DIST to point elsewhere; skipped entirely if not built.
+  const here = dirname(fileURLToPath(import.meta.url));
+  const webDist = process.env.GENSERVE_WEB_DIST ?? join(here, '..', '..', 'web', 'dist');
+  if (existsSync(join(webDist, 'index.html'))) {
+    await app.register(fastifyStatic, { root: webDist, prefix: '/' });
+    // SPA fallback: any non-API GET returns index.html so client routes work
+    // on a hard refresh or a deep link.
+    app.setNotFoundHandler((req, reply) => {
+      if (req.method === 'GET' && !req.url.startsWith('/api/')) {
+        return reply.sendFile('index.html');
+      }
+      return reply.code(404).send({ error: 'Not found.' });
+    });
+  }
 
   return app;
 }

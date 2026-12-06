@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api } from '../api';
+import { api, apiUrl } from '../api';
 import { useAuth } from '../auth';
 import { ErrorNote, Spinner, StatusChip, formatDate, formatDateTime } from '../ui';
 
@@ -200,7 +200,7 @@ export default function JobDetailPage() {
               <ul className="mt-2 space-y-2">
                 {data.attachments.map((a) => (
                   <li key={a.id} className="flex items-center gap-3 rounded-md border border-[var(--color-line)] p-2">
-                    <img src={`/api/attachments/${a.id}`} alt="Service photo" className="h-14 w-14 rounded object-cover" loading="lazy" />
+                    <img src={apiUrl(`/api/attachments/${a.id}`)} alt="Service photo" className="h-14 w-14 rounded object-cover" loading="lazy" />
                     <span className="flex-1 text-xs text-[var(--color-ink-soft)]">{formatDateTime(a.uploaded_at)} · {(a.size_bytes / 1024).toFixed(0)} KB</span>
                     <label className="flex items-center gap-1 text-sm">
                       <input
