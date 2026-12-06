@@ -15,6 +15,8 @@ import ImportPage from './pages/Import';
 import ChecklistsPage from './pages/Checklists';
 import ReportPage from './pages/Report';
 import TeamPage from './pages/Team';
+import MoneyPage from './pages/Money';
+import AuditPage from './pages/Audit';
 import MobileHome from './mobile/MobileHome';
 import MobileJob from './mobile/MobileJob';
 
@@ -26,6 +28,7 @@ const NAV = [
   { to: '/agreements', label: 'Agreements' },
   { to: '/import', label: 'Import' },
   { to: '/checklists', label: 'Checklists' },
+  { to: '/money', label: 'Money' },
 ];
 
 function OfficeLayout({ children }: { children: React.ReactNode }) {
@@ -59,6 +62,9 @@ function OfficeLayout({ children }: { children: React.ReactNode }) {
             <ThemeToggle />
             {user?.role === 'owner' && (
               <NavLink to="/team" className="text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]">Team</NavLink>
+            )}
+            {user?.role !== 'technician' && (
+              <NavLink to="/audit" className="text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]">Audit</NavLink>
             )}
             <span className="hidden text-[var(--color-ink-soft)] sm:inline">
               {user?.name} · {user?.role}
@@ -118,6 +124,8 @@ export default function App() {
         <Route path="/import" element={<ImportPage />} />
         <Route path="/checklists" element={<ChecklistsPage />} />
         <Route path="/report/:id" element={<ReportPage />} />
+        <Route path="/money" element={<MoneyPage />} />
+        <Route path="/audit" element={<AuditPage />} />
         <Route path="/team" element={<TeamPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api';
+import { api, downloadFile } from '../api';
 import { EmptyState, ErrorNote, Spinner, formatDate } from '../ui';
 
 interface AssetRow {
@@ -41,7 +41,10 @@ export default function AssetsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-bold">Generator register</h1>
-        <Link to="/import" className="btn btn-outline">Import from CSV</Link>
+        <div className="flex gap-2">
+          <button className="btn btn-outline" onClick={() => downloadFile('/api/export/assets', 'assets.csv').catch((e) => setError(e.message))}>Export CSV</button>
+          <Link to="/import" className="btn btn-outline">Import from CSV</Link>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-2">

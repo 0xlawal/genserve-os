@@ -13,6 +13,9 @@ import { registerDashboardRoutes } from './routes/dashboard.js';
 import { registerReportRoutes } from './routes/reports.js';
 import { registerAttachmentRoutes } from './routes/attachments.js';
 import { registerChecklistRoutes } from './routes/checklists.js';
+import { registerMoneyRoutes } from './routes/money.js';
+import { registerAuditRoutes } from './routes/audit.js';
+import { registerExportRoutes } from './routes/exports.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -59,6 +62,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(async (instance) => registerReportRoutes(instance, protectedRoute));
   await app.register(async (instance) => registerAttachmentRoutes(instance, protectedRoute));
   await app.register(async (instance) => registerChecklistRoutes(instance, protectedRoute));
+await app.register(async (instance) => registerMoneyRoutes(instance, protectedRoute));
+await app.register(async (instance) => registerAuditRoutes(instance, protectedRoute));
+await app.register(async (instance) => registerExportRoutes(instance, protectedRoute));
 
   return app;
 }

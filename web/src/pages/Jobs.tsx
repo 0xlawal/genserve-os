@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api';
+import { api, downloadFile } from '../api';
 import { EmptyState, ErrorNote, Spinner, StatusChip } from '../ui';
 
 interface Job {
@@ -54,6 +54,7 @@ export default function JobsPage() {
               <option key={s} value={s}>{s.replace(/_/g, ' ')}</option>
             ))}
           </select>
+          <button className="btn btn-outline" onClick={() => downloadFile('/api/export/work-orders', 'work-orders.csv').catch((e) => setError(e.message))}>Export CSV</button>
           <Link to="/jobs/new" className="btn btn-primary">New job</Link>
         </div>
       </div>

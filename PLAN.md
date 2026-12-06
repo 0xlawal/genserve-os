@@ -79,9 +79,9 @@ Every row except `businesses`/`users` carries `business_id`. Work-order status s
 | Phase | Content | Status |
 |-------|---------|--------|
 | 0 | This plan, repo, design system, DB schema + migrations | ✅ done |
-| 1 | Auth + roles, tenant isolation, customers/sites/assets, CSV import with duplicate checks, agreements + due lists, work orders + assignment + status history, Today dashboard, renewals list | 🔜 in progress |
-| 2 | Technician PWA: assigned-job list, checklists, readings, photos, parts, findings, sign-off, offline queue + sync + conflict review | ⬜ |
-| 3 | Service report (preview, print/share, share logging), estimate/invoice status tracking, exports, audit trail review | ⬜ |
+| 1 | Auth + roles, tenant isolation, customers/sites/assets, CSV import with duplicate checks, agreements + due lists, work orders + assignment + status history, Today dashboard, renewals list | ✅ done |
+| 2 | Technician PWA: assigned-job list, checklists, readings, photos, parts, findings, sign-off, offline queue + sync + conflict review | ✅ done |
+| 3 | Service report (preview, print/share, share logging), estimate/invoice status tracking, exports, audit trail review | ✅ done (print/PDF refinement pending design partner) |
 | 4 | Production ops: backups + restore drill, privacy notice, support workflow, error-state pass, onboarding docs, real deployment with paid design partners | ⬜ |
 
 Phases 0–3 are the engineering track; the go-to-market track (15 interviews → 3 paid design partners in Lagos) runs in parallel per the brief. **No launch to customer data before phase 4 gates pass.**
