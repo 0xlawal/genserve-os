@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS users (
   role TEXT NOT NULL CHECK (role IN ('owner','dispatcher','technician','client')),
   password_hash TEXT NOT NULL,          -- scrypt: salt:hash (hex)
   is_active INTEGER NOT NULL DEFAULT 1,
+  theme TEXT NOT NULL DEFAULT 'system' CHECK (theme IN ('light','dark','system')),
   last_sync_at TEXT,                    -- last successful technician sync (server receipt)
   created_at TEXT NOT NULL,
   UNIQUE (email)

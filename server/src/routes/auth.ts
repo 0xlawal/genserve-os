@@ -24,6 +24,52 @@ export async function registerAuthRoutes(app: FastifyInstance): Promise<void> {
     };
   });
 
+  // Persist the signed-in user's theme preference (light/dark/system).
+  app.patch('/api/auth/theme', async (req, reply) => {
+    const header = req.headers.authorization;
+    const token = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
+    const { resolveSession } = await import('../auth.js');
+    const user = resolveSession(token);
+    if (!user) return reply.code(401).send({ error: 'Your session expired. Sign in again.' });
+    const theme = (req.body as { theme?: string }).theme;
+    if (!['light', 'dark', 'system'].includes(theme ?? '')) {
+      return reply.code(400).send({ error: 'Theme must be light, dark or system.' });
+    }
+    prep('UPDATE users SET theme = ? WHERE id = ?').run(theme, user.id);
+    return { ok: true, theme };
+  });
+
+  // Owner: list team members with sync visibility (lost-phone decisions).
+  app.get('/api/users', async (req, reply) => {
+    const header = req.headers.authorization;
+    const token = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
+    const { resolveSession } = await import('../auth.js');
+    const user = resolveSession(token);
+    if (!user) return reply.code(401).send({ error: 'Sign in to continue.' });
+    if (user.role !== 'owner') return reply.code(403).send({ error: 'Only the owner can view the team list.' });
+    return prep(
+      `SELECT id, name, email, phone, role, is_active, theme, last_sync_at FROM users
+       WHERE business_id = ? ORDER BY role, name`
+    ).all(user.businessId);
+  });
+
+  // Owner: revoke a team member's device access (lost phone procedure).
+  app.post('/api/users/:id/revoke', async (req, reply) => {
+    const header = req.headers.authorization;
+    const token = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
+    const { resolveSession, audit } = await import('../auth.js');
+    const user = resolveSession(token);
+    if (!user) return reply.code(401).send({ error: 'Sign in to continue.' });
+    if (user.role !== 'owner') return reply.code(403).send({ error: 'Only the owner can revoke device access.' });
+    const targetId = (req.params as { id: string }).id;
+    const target = prep('SELECT id, name, business_id FROM users WHERE id = ? AND business_id = ?').get(targetId, user.businessId);
+    if (!target) return reply.code(404).send({ error: 'That team member is not in your workspace.' });
+    prep('UPDATE users SET is_active = 0 WHERE id = ? AND business_id = ?').run(targetId, user.businessId);
+    prep('DELETE FROM sessions WHERE user_id = ?').run(targetId);
+    audit(user.businessId, user.id, 'device_access_revoked', 'user', targetId);
+    return { ok: true };
+  });
+
   app.post('/api/auth/logout', async (req, reply) => {
     const header = req.headers.authorization;
     if (header?.startsWith('Bearer ')) revokeSession(header.slice(7));

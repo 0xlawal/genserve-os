@@ -7,3 +7,8 @@ dist/
 .DS_Store
 web/dist/
 server/dist/
+server/uploads/
+*.db-shm
+*.db-wal
+web/tsconfig.tsbuildinfo
+server/tsconfig.tsbuildinfo

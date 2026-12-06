@@ -13,6 +13,7 @@ interface ReportData {
   checklist: { version: number; items: ChecklistItem[] } | null;
   results: { item_key: string; result_json: string }[];
   parts: { name: string; quantity: number }[];
+  attachmentIds: string[];
   acknowledgement: { accepted_by_name: string; method: string; accepted_at: string } | null;
   sharedCount: number;
 }
@@ -145,6 +146,17 @@ export default function ReportPage() {
             <h2 className="label">Parts used</h2>
             <ul className="text-sm">{data.parts.map((p, i) => <li key={i}>{p.quantity} × {p.name}</li>)}</ul>
             <p className="mt-1 text-xs text-[var(--color-ink-soft)]">Part prices are internal and not shown on customer reports.</p>
+          </section>
+        )}
+
+        {data.attachmentIds.length > 0 && (
+          <section className="mt-5">
+            <h2 className="label">Photos</h2>
+            <div className="grid grid-cols-3 gap-2">
+              {data.attachmentIds.map((aid) => (
+                <img key={aid} src={`/api/attachments/${aid}`} alt="Service photo" className="aspect-square w-full rounded-md object-cover" loading="lazy" />
+              ))}
+            </div>
           </section>
         )}
 

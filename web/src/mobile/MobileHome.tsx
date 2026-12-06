@@ -4,6 +4,7 @@ import { api } from '../api';
 import { useAuth } from '../auth';
 import { EmptyState, ErrorNote, Spinner, StatusChip } from '../ui';
 import OfflineBanner, { useOnline } from './OfflineBanner';
+import { ThemeToggle } from '../theme';
 import SyncBar from './SyncBar';
 import { allOps } from './syncQueue';
 
@@ -47,9 +48,12 @@ export default function MobileHome() {
           <h1 className="text-lg font-bold">My jobs</h1>
           <p className="text-xs text-[var(--color-ink-soft)]">{user?.name}</p>
         </div>
-        <button className="btn btn-outline !min-h-0 !px-3 !py-1.5 text-xs" onClick={async () => { await logout(); navigate('/login'); }}>
-          Sign out
-        </button>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <button className="btn btn-outline !min-h-0 !px-3 !py-1.5 text-xs" onClick={async () => { await logout(); navigate('/login'); }}>
+            Sign out
+          </button>
+        </div>
       </header>
 
       <div className="space-y-3 px-4">

@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import cors from '@fastify/cors';
+import multipart from '@fastify/multipart';
 import { resolveSession, type SessionUser } from './auth.js';
 import type { ProtectedRoute } from './guards.js';
 import { registerAuthRoutes } from './routes/auth.js';
@@ -10,6 +11,8 @@ import { registerJobRoutes } from './routes/jobs.js';
 import { registerSyncRoutes } from './routes/sync.js';
 import { registerDashboardRoutes } from './routes/dashboard.js';
 import { registerReportRoutes } from './routes/reports.js';
+import { registerAttachmentRoutes } from './routes/attachments.js';
+import { registerChecklistRoutes } from './routes/checklists.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -20,8 +23,18 @@ declare module 'fastify' {
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({ logger: false });
   await app.register(cors, { origin: true, credentials: true });
+  await app.register(multipart, { limits: { fileSize: 12 * 1024 * 1024, files: 4 } });
 
   app.get('/api/health', async () => ({ ok: true, service: 'genserve-os' }));
+
+  // Lightweight schema upgrade for existing local databases (additive columns).
+  app.addHook('onReady', async () => {
+    const { db } = await import('./db/index.js');
+    const cols = db.prepare('PRAGMA table_info(users)').all() as { name: string }[];
+    if (!cols.some((c) => c.name === 'theme')) {
+      db.exec("ALTER TABLE users ADD COLUMN theme TEXT NOT NULL DEFAULT 'system'");
+    }
+  });
 
   // Every route that needs auth wraps its handler with protectedRoute, which
   // resolves the session and rejects requests from another tenant's token.
@@ -44,6 +57,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(async (instance) => registerJobRoutes(instance, protectedRoute));
   await app.register(async (instance) => registerSyncRoutes(instance, protectedRoute));
   await app.register(async (instance) => registerReportRoutes(instance, protectedRoute));
+  await app.register(async (instance) => registerAttachmentRoutes(instance, protectedRoute));
+  await app.register(async (instance) => registerChecklistRoutes(instance, protectedRoute));
 
   return app;
 }

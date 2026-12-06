@@ -1,8 +1,23 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../api';
-import { ErrorNote, Field } from '../ui';
+import { ErrorNote, Field, Spinner, formatDateTime } from '../ui';
+
+interface Member {
+  id: string; name: string; email: string; phone: string | null;
+  role: string; is_active: number; theme: string; last_sync_at: string | null;
+}
 
 export default function TeamPage() {
+  const [members, setMembers] = useState<Member[] | null>(null);
+
+  const load = () => api<Member[]>('/api/users').then(setMembers).catch(() => undefined);
+  useEffect(() => { load(); }, []);
+
+  const revoke = async (m: Member) => {
+    if (!window.confirm(`Revoke access for ${m.name}? Their sessions end immediately and they can no longer sign in. Unsynced jobs on their phone are lost — this is the lost-phone procedure.`)) return;
+    await api(`/api/users/${m.id}/revoke`, { method: 'POST', body: {} }).catch(() => undefined);
+    load();
+  };
   const [form, setForm] = useState({ name: '', email: '', role: 'technician', phone: '', password: '' });
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -22,6 +37,30 @@ export default function TeamPage() {
 
   return (
     <div className="mx-auto max-w-lg space-y-4">
+      <section className="card p-5">
+        <h2 className="font-semibold">Team</h2>
+        {!members ? <Spinner /> : (
+          <ul className="mt-3 space-y-2">
+            {members.map((m) => (
+              <li key={m.id} className="flex flex-wrap items-center gap-2 rounded-md border border-[var(--color-line)] px-3 py-2 text-sm">
+                <span className="font-medium">{m.name}</span>
+                <span className="text-[var(--color-ink-soft)]">{m.role}</span>
+                <span className="text-xs text-[var(--color-ink-soft)]">
+                  {m.role === 'technician'
+                    ? m.last_sync_at ? `last sync ${formatDateTime(m.last_sync_at)}` : 'never synced'
+                    : ''}
+                </span>
+                {!m.is_active && <span className="chip chip-bad">Access revoked</span>}
+                {m.is_active === 1 && (
+                  <button className="btn btn-outline ml-auto !min-h-0 !px-3 !py-1 text-xs !text-[var(--color-danger)]" onClick={() => revoke(m)}>
+                    Revoke access
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       <div>
         <h1 className="text-xl font-bold">Add a team member</h1>
         <p className="text-sm text-[var(--color-ink-soft)]">

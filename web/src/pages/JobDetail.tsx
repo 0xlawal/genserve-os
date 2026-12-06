@@ -16,6 +16,7 @@ interface JobFull {
   assets: { id: string; label: string; manufacturer: string | null; model: string | null; serial_number: string | null; current_meter_reading: number | null; agreement_name: string | null }[];
   events: { id: string; event_type: string; detail_json: string; created_at: string; actor_name: string }[];
   readings: unknown[]; findings: { body: string; recommendation: string | null }[];
+  attachments: { id: string; kind: string; mime: string; size_bytes: number; share_in_report: number; uploaded_at: string }[];
   partUsages: { part_name: string; quantity: number }[];
   acknowledgements: { accepted_by_name: string; method: string; accepted_at: string }[];
   technicianLastSyncAt: string | null;
@@ -187,6 +188,30 @@ export default function JobDetailPage() {
                   <li key={i} className="rounded-md border border-[var(--color-line)] p-3">
                     <p>{f.body}</p>
                     {f.recommendation && <p className="mt-1 text-[var(--color-ink-soft)]">Recommendation: {f.recommendation}</p>}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {data.attachments.length > 0 && office && (
+            <>
+              <h3 className="mt-4 font-semibold">Photos ({data.attachments.length})</h3>
+              <p className="mt-1 text-xs text-[var(--color-ink-soft)]">Mark the photos that should appear on the customer report.</p>
+              <ul className="mt-2 space-y-2">
+                {data.attachments.map((a) => (
+                  <li key={a.id} className="flex items-center gap-3 rounded-md border border-[var(--color-line)] p-2">
+                    <img src={`/api/attachments/${a.id}`} alt="Service photo" className="h-14 w-14 rounded object-cover" loading="lazy" />
+                    <span className="flex-1 text-xs text-[var(--color-ink-soft)]">{formatDateTime(a.uploaded_at)} · {(a.size_bytes / 1024).toFixed(0)} KB</span>
+                    <label className="flex items-center gap-1 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={a.share_in_report === 1}
+                        onChange={(e) =>
+                          api(`/api/attachments/${a.id}`, { method: 'PATCH', body: { shareInReport: e.target.checked } }).then(load).catch(() => undefined)
+                        }
+                      />
+                      On report
+                    </label>
                   </li>
                 ))}
               </ul>

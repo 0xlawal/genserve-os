@@ -22,7 +22,7 @@ export function registerSyncRoutes(
   app.get('/api/sync/pull', protectedRoute(pullForTechnician));
 }
 
-function pushOperations(req: FastifyRequest, reply: FastifyReply): unknown {
+async function pushOperations(req: FastifyRequest, reply: FastifyReply): Promise<unknown> {
   const u = req.user;
   if (u.role !== 'technician' && u.role !== 'owner') {
     return reply.code(403).send({ error: 'Only technicians sync field records.' });
@@ -54,7 +54,7 @@ function pushOperations(req: FastifyRequest, reply: FastifyReply): unknown {
         continue;
       }
 
-      const result = tx(() => applyOperation(op, u, wo, ts));
+      const result = await tx(() => applyOperation(op, u, wo, ts));
       if (result.conflict) {
         conflicts.push({ operationId: op.id, field: result.conflict.field, serverValue: result.conflict.server, clientValue: result.conflict.client });
         // The op is still recorded as received so retries stay idempotent.
@@ -80,12 +80,12 @@ function pushOperations(req: FastifyRequest, reply: FastifyReply): unknown {
   return { applied, alreadyApplied, conflicts, failed, serverTime: ts };
 }
 
-function applyOperation(
+async function applyOperation(
   op: SyncOp,
   u: { id: string; businessId: string },
   wo: Record<string, unknown>,
   ts: string
-): { conflict?: { field: string; server: unknown; client: unknown } } {
+): Promise<{ conflict?: { field: string; server: unknown; client: unknown } }> {
   // Version guard: only the arrival/status ops can conflict; field captures
   // are additive and never overwrite.
   if ((op.type === 'status' || op.type === 'arrival') && op.baseVersion !== wo.base_version) {
@@ -141,12 +141,32 @@ function applyOperation(
       ).run(uuid(), u.businessId, op.workOrderId, partId, Number(p.quantity ?? 1), u.id, op.clientTimestamp);
       break;
     }
-    case 'acknowledgement':
+    case 'acknowledgement': {
+      // A signature arrives as a PNG data URL; store the bytes as a private
+      // attachment so the record references storage, never inline image data.
+      let signatureKey: string | null = null;
+      if (typeof p.signatureDataUrl === 'string' && p.signatureDataUrl.startsWith('data:image/png;base64,')) {
+        const b64 = p.signatureDataUrl.slice('data:image/png;base64,'.length);
+        if (b64.length <= 2 * 1024 * 1024) {
+          const { mkdirSync, writeFileSync } = await import('node:fs');
+          const { join } = await import('node:path');
+          const uploadDir = process.env.GENSERVE_UPLOADS ?? join(process.cwd(), 'uploads');
+          const attId = uuid();
+          signatureKey = `${u.businessId}/${attId}.png`;
+          mkdirSync(join(uploadDir, u.businessId), { recursive: true });
+          writeFileSync(join(uploadDir, ...signatureKey.split('/')), Buffer.from(b64, 'base64'));
+          prep(
+            `INSERT INTO attachments (id, business_id, work_order_id, kind, storage_key, mime, size_bytes, share_in_report, uploaded_by, uploaded_at)
+             VALUES (?,?,?,?,?,?,?,?,?,?)`
+          ).run(attId, u.businessId, op.workOrderId, 'document', signatureKey, 'image/png', Math.floor(b64.length * 0.75), 0, u.id, ts);
+        }
+      }
       prep(
         `INSERT INTO acknowledgements (id, business_id, work_order_id, accepted_by_name, method, signature_png, accepted_at)
          VALUES (?,?,?,?,?,?,?)`
-      ).run(uuid(), u.businessId, op.workOrderId, String(p.acceptedBy ?? ''), String(p.method ?? 'typed'), (p.signatureKey as string) ?? null, op.clientTimestamp);
+      ).run(uuid(), u.businessId, op.workOrderId, String(p.acceptedBy ?? ''), signatureKey ? 'signature' : 'typed', signatureKey, op.clientTimestamp);
       break;
+    }
     case 'arrival':
       prep(
         `INSERT INTO work_order_events (id, business_id, work_order_id, actor_id, event_type, detail_json, created_at)

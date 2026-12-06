@@ -22,11 +22,36 @@
   --color-line: #e2e0d9;
 }
 
+/* Light is the default; dark flips the surface tokens only — brand green,
+   urgency colours and text hierarchy stay constant so status meaning never changes. */
+html.dark {
+  --color-paper: #14181a;
+  --color-card: #1d2326;
+  --color-ink: #e8ebe9;
+  --color-ink-soft: #9aa8a2;
+  --color-line: #313a3e;
+  --color-brand-soft: #12352a;
+  --color-urgent-soft: #3a2a14;
+  --color-danger-soft: #3a1b18;
+
+  --color-brand: #3fa876;
+  --color-brand-dark: #6cc79a;
+  --color-urgent: #e0913f;
+  --color-danger: #e57368;
+}
+
+html.dark .chip-info { background: #16283d; color: #8fb8e8; }
+html.dark table.data tbody tr:hover { background: #232a2d; }
+html.dark .btn-outline { background: var(--color-card); }
+html.dark input::placeholder, html.dark textarea::placeholder { color: #6d7a75; }
+
 html {
   font-family: var(--font-sans);
   background: var(--color-paper);
   color: var(--color-ink);
+  color-scheme: light;
 }
+html.dark { color-scheme: dark; }
 
 body {
   margin: 0;

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api } from '../api';
+import { api, getToken } from '../api';
 import { ErrorNote, Spinner, StatusChip, formatDate } from '../ui';
 import OfflineBanner, { useOnline } from './OfflineBanner';
+import SignaturePad from './SignaturePad';
 import { enqueue, opsForJob, jobSyncSummary, syncAll } from './syncQueue';
 
 interface JobPayload {
@@ -26,6 +27,9 @@ export default function MobileJob() {
   const [partName, setPartName] = useState('');
   const [partQty, setPartQty] = useState('1');
   const [acceptedBy, setAcceptedBy] = useState('');
+  const [showSignature, setShowSignature] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoMsg, setPhotoMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [syncState, setSyncState] = useState<'empty' | 'pending' | 'synced' | 'failed'>('empty');
   const [savedFlash, setSavedFlash] = useState<string | null>(null);
@@ -236,21 +240,82 @@ export default function MobileJob() {
           </section>
         )}
 
+        {/* Photos */}
+        {!finished && (
+          <section className="card p-4">
+            <h2 className="font-semibold">Photos</h2>
+            <p className="mt-1 text-xs text-[var(--color-ink-soft)]">
+              Photos upload when you have a connection; they stay private until your office marks them for the report.
+            </p>
+            <label className="btn btn-outline mt-2 w-full">
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                disabled={photoBusy}
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!f || !job) return;
+                  setPhotoBusy(true);
+                  setPhotoMsg(null);
+                  try {
+                    const fd = new FormData();
+                    fd.append('file', f);
+                    const res = await fetch(`/api/work-orders/${job.id}/attachments`, {
+                      method: 'POST',
+                      headers: { authorization: `Bearer ${getToken() ?? ''}` },
+                      body: fd,
+                    });
+                    if (res.ok) setPhotoMsg('Photo uploaded.');
+                    else if (!navigator.onLine) setPhotoMsg('No connection — the photo will stay on this phone only if you keep this page open. Retake after syncing.');
+                    else setPhotoMsg('Upload failed. Check the file and try again.');
+                  } catch {
+                    setPhotoMsg('Upload failed — no connection right now.');
+                  } finally {
+                    setPhotoBusy(false);
+                  }
+                }}
+              />
+              {photoBusy ? 'Uploading…' : 'Take or choose photo'}
+            </label>
+            {photoMsg && <p className="mt-2 text-sm font-medium text-[var(--color-ink-soft)]" role="status">{photoMsg}</p>}
+          </section>
+        )}
+
         {/* Sign-off */}
         {!finished && (
           <section className="card p-4">
             <h2 className="font-semibold">Customer acknowledgement</h2>
-            <p className="mt-1 text-xs text-[var(--color-ink-soft)]">Type the name of the person who accepted the report. Signature capture arrives with the field ops phase.</p>
             <div className="mt-2 flex gap-2">
               <input className="input flex-1" placeholder="Accepted by (name)" value={acceptedBy} onChange={(e) => setAcceptedBy(e.target.value)} />
               <button
                 className="btn btn-outline"
-                disabled={!acceptedBy.trim()}
-                onClick={() => saveField('acknowledgement', { acceptedBy: acceptedBy.trim(), method: 'typed' })}
+                disabled={!acceptedBy.trim() || showSignature}
+                onClick={() => { setAcceptedBy((v) => v); setShowSignature(true); }}
               >
-                Record
+                Sign
               </button>
             </div>
+            {showSignature && (
+              <div className="mt-3">
+                <SignaturePad
+                  onSigned={(png) => {
+                    saveField('acknowledgement', { acceptedBy: acceptedBy.trim(), signatureDataUrl: png });
+                    setShowSignature(false);
+                    setAcceptedBy('');
+                  }}
+                />
+              </div>
+            )}
+            <button
+              className="btn btn-outline mt-2 w-full"
+              disabled={!acceptedBy.trim()}
+              onClick={() => saveField('acknowledgement', { acceptedBy: acceptedBy.trim(), method: 'typed' })}
+            >
+              Record typed acknowledgement
+            </button>
           </section>
         )}
 

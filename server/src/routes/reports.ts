@@ -62,8 +62,7 @@ function reportData(req: FastifyRequest, reply: FastifyReply): unknown {
        WHERE pu.work_order_id = ? ORDER BY p.name`
     )
     .all(id);
-  const attachments = prep("SELECT id FROM attachments WHERE work_order_id = ? AND share_in_report = 1")
-    .all(id);
+  const attachmentIds = (prep("SELECT id FROM attachments WHERE work_order_id = ? AND share_in_report = 1 AND kind = 'photo'").all(id) as { id: string }[]).map((r) => r.id);
   const acknowledgement = prep('SELECT accepted_by_name, method, accepted_at FROM acknowledgements WHERE work_order_id = ? ORDER BY accepted_at DESC LIMIT 1')
     .get(id);
   const sharedCount = one(
@@ -73,7 +72,7 @@ function reportData(req: FastifyRequest, reply: FastifyReply): unknown {
   return {
     business, workOrder: wo, assets, readings, findings,
     checklist: checklist ? { version: checklist.version, items: JSON.parse(checklist.items_json as string) } : null,
-    results, parts, attachments, acknowledgement, sharedCount,
+    results, parts, attachmentIds, acknowledgement, sharedCount,
   };
 }
 

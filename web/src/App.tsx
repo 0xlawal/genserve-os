@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from './auth';
 import { Spinner } from './ui';
+import { ThemeToggle } from './theme';
 import LoginPage from './pages/Login';
 import TodayPage from './pages/Today';
 import JobsPage from './pages/Jobs';
@@ -11,6 +12,7 @@ import AssetDetailPage from './pages/AssetDetail';
 import CustomersPage from './pages/Customers';
 import AgreementsPage from './pages/Agreements';
 import ImportPage from './pages/Import';
+import ChecklistsPage from './pages/Checklists';
 import ReportPage from './pages/Report';
 import TeamPage from './pages/Team';
 import MobileHome from './mobile/MobileHome';
@@ -23,6 +25,7 @@ const NAV = [
   { to: '/customers', label: 'Customers' },
   { to: '/agreements', label: 'Agreements' },
   { to: '/import', label: 'Import' },
+  { to: '/checklists', label: 'Checklists' },
 ];
 
 function OfficeLayout({ children }: { children: React.ReactNode }) {
@@ -53,6 +56,7 @@ function OfficeLayout({ children }: { children: React.ReactNode }) {
             </nav>
           )}
           <div className="ml-auto flex items-center gap-3 text-sm">
+            <ThemeToggle />
             {user?.role === 'owner' && (
               <NavLink to="/team" className="text-[var(--color-ink-soft)] hover:text-[var(--color-ink)]">Team</NavLink>
             )}
@@ -112,6 +116,7 @@ export default function App() {
         <Route path="/customers" element={<CustomersPage />} />
         <Route path="/agreements" element={<AgreementsPage />} />
         <Route path="/import" element={<ImportPage />} />
+        <Route path="/checklists" element={<ChecklistsPage />} />
         <Route path="/report/:id" element={<ReportPage />} />
         <Route path="/team" element={<TeamPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
