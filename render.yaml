@@ -1,0 +1,40 @@
+# GenServe OS — Render blueprint.
+#
+# Deploys the API (and, as a bonus, a working single-origin copy of the web app)
+# from the repo Dockerfile, with a persistent disk for the SQLite database and
+# uploaded photos/signatures.
+#
+# A persistent disk requires a paid instance type on Render — the free tier does
+# not support disks. On free tier the disk block is ignored and every redeploy
+# wipes the database. Do not run customer data on a free instance.
+
+services:
+  - type: web
+    name: genserve-os
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    # 'starter' is the cheapest plan that supports a persistent disk.
+    plan: starter
+    # Frankfurt is the closest Render region to Nigeria.
+    region: frankfurt
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      # Both must live on the mounted disk, or redeploys lose every record.
+      - key: GENSERVE_DB
+        value: /data/genserve.db
+      - key: GENSERVE_UPLOADS
+        value: /data/uploads
+      # The UI is served by Opus; this must list that origin or the browser
+      # blocks every API call. Comma-separated, no trailing slash.
+      # Set in the Render dashboard once the Opus URL is known.
+      - key: GENSERVE_WEB_ORIGIN
+        sync: false
+    disk:
+      name: genserve-data
+      mountPath: /data
+      sizeGB: 5
