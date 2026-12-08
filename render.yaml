@@ -1,20 +1,20 @@
-# GenServe OS — Render blueprint.
+# GenServe OS — Render blueprint (free tier).
 #
-# Deploys the API (and, as a bonus, a working single-origin copy of the web app)
-# from the repo Dockerfile, with a persistent disk for the SQLite database and
-# uploaded photos/signatures.
+# Deploys the API and the built web app from the repo Dockerfile on Render's
+# free instance type. The free tier has NO persistent disk, so the SQLite
+# database and uploaded photos live on the container's ephemeral filesystem:
+# they survive restarts but are WIPED on every redeploy/rebuild.
 #
-# A persistent disk requires a paid instance type on Render — the free tier does
-# not support disks. On free tier the disk block is ignored and every redeploy
-# wipes the database. Do not run customer data on a free instance.
+# Fine for demos and evaluation. Before the first paying customer, switch
+# `plan` to `starter` and uncomment the `disk` block below (5GB at /data) —
+# that is the only change needed; the env vars already point at /data.
 
 services:
   - type: web
     name: genserve-os
     runtime: docker
     dockerfilePath: ./Dockerfile
-    # 'starter' is the cheapest plan that supports a persistent disk.
-    plan: starter
+    plan: free
     # Frankfurt is the closest Render region to Nigeria.
     region: frankfurt
     healthCheckPath: /api/health
@@ -24,17 +24,17 @@ services:
         value: production
       - key: HOST
         value: 0.0.0.0
-      # Both must live on the mounted disk, or redeploys lose every record.
+      # Ephemeral on free tier; becomes persistent once the disk is enabled.
       - key: GENSERVE_DB
         value: /data/genserve.db
       - key: GENSERVE_UPLOADS
         value: /data/uploads
-      # The UI is served by Opus; this must list that origin or the browser
+      # The UI is served by Vercel; this must list that origin or the browser
       # blocks every API call. Comma-separated, no trailing slash.
-      # Set in the Render dashboard once the Opus URL is known.
       - key: GENSERVE_WEB_ORIGIN
-        sync: false
-    disk:
-      name: genserve-data
-      mountPath: /data
-      sizeGB: 5
+        value: https://genserve-os.vercel.app
+    # Free tier does not support disks. Uncomment with plan: starter.
+    # disk:
+    #   name: genserve-data
+    #   mountPath: /data
+    #   sizeGB: 5

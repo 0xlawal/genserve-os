@@ -12,3 +12,5 @@ server/uploads/
 *.db-wal
 web/tsconfig.tsbuildinfo
 server/tsconfig.tsbuildinfo
+
+.vercel
