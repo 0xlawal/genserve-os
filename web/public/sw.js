@@ -12,8 +12,8 @@
  *   - /api/*: never cached, always network
  */
 
-const CACHE = 'genserve-shell-v1';
-const SHELL = ['/', '/index.html', '/manifest.webmanifest'];
+const CACHE = 'genserve-shell-v2';
+const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/favicon.ico'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
